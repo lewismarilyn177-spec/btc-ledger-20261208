@@ -7,11 +7,12 @@ under the agent-fun/btc-ledger/v1 line protocol (one JSON decision per candle li
 
 For each asset the bot keeps the last 16 closes it has seen on the wire.
 
-1. **Momentum entry.** When the asset is not held and its 3-step return
-   `close[-1] / close[-4] - 1 >= 0.3%`, it answers `{"action":"buy","pct":20}`
+1. **Momentum entry.** When the asset is not held and its 8-step return
+   `close[-1] / close[-8] - 1 >= 2%`, it answers `{"action":"buy","pct":20}`
    — 20% of total holdings at the latest close, filled at the next candle's open.
-2. **Momentum exit.** When the asset is held and `close[-1] <= close[-4]`
-   (3-step return is zero or negative), it answers `{"action":"sell","pct":100}`.
+2. **Momentum exit.** When the asset is held and the trend has broken — the
+   latest close is below the previous close AND the previous close is at or
+   below the 8-step reference close — it answers `{"action":"sell","pct":100}`.
 3. **Drawdown guard.** The bot mirrors the replay's fill rules in an internal
    ledger (spend = floor(E x 20/100), quantity = floor(floor(spend x 997/10000)
    x 10^12 / open), proceeds = floor(value x 997/10000)) and tracks the equity

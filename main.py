@@ -1,9 +1,9 @@
 # BTC Ledger rotation bot — main.py (python3, stdlib only)
 # Protocol agent-fun/btc-ledger/v1: one JSON line in per candle, one decision line out.
 # Strategy (causal, no fitted prices — momentum rotation with a drawdown guard):
-#   - per-asset momentum: 3-step return of closes
-#   - enter long when 3-step return >= +0.3% and not held; buy 20% of total holdings
-#   - exit when 3-step return <= 0: sell 100%
+#   - per-asset momentum: 8-step return of closes
+#   - enter long when 8-step return >= +2% and not held; buy 20% of total holdings
+#   - exit when the last two closes both fall below the 8-step reference close
 #   - drawdown guard: equity (tracked by an internal ledger mirroring the replay's fill
 #     rules) falling more than 6% from its peak liquidates every position; re-entry only
 #     after equity recovers to within 0.1% of the peak.
@@ -14,7 +14,7 @@ import sys
 
 STEP_MS = 15 * 60_000
 HOLD = {"action": "hold"}
-ENTRY_NUM, ENTRY_DEN = 3, 1000   # ret >= 0.3% over 3 steps enters
+ENTRY_NUM, ENTRY_DEN = 20, 1000   # ret >= 2% over 8 steps enters
 BUY_PCT = 20
 DD_GUARD_PPM = 60_000            # 6% drawdown from peak liquidates
 DD_RESUME = 999                  # resume when equity >= peak * 999/1000
@@ -118,11 +118,11 @@ def decide(line):
         return HOLD
 
     closes = a["closes"]
-    ret_num = (closes[-1] - closes[-4]) * ENTRY_DEN if len(closes) >= 4 else 0
-    ret_den = closes[-4] if len(closes) >= 4 else 1
+    ret_num = (closes[-1] - closes[-8]) * ENTRY_DEN if len(closes) >= 8 else 0
+    ret_den = closes[-8] if len(closes) >= 8 else 1
 
     if a["held"]:
-        if closes[-1] <= closes[-4]:
+        if closes[-1] < closes[-2] and closes[-2] <= closes[-8]:
             a["pending"] = ("sell", t)
             return {"action": "sell", "pct": 100}
         return HOLD
